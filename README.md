@@ -4,7 +4,7 @@ A small native Win32 utility for Windows 11 x64. Schedule a shutdown, black out 
 
 ## Download
 
-[![Download for Windows](https://img.shields.io/badge/Download-Windows_11_x64-0078D4?style=for-the-badge&logo=windows)](https://github.com/USERNAME/Nightshift/releases/latest/download/Nightshift.zip)
+[![Download for Windows](https://img.shields.io/badge/Download-Windows_11_x64-0078D4?style=for-the-badge&logo=windows)](https://github.com/emregeylani/nightshift/releases/download/v1.0.0/Nightshift.zip)
 
 Portable executable. No installation, .NET or Python required.
 
