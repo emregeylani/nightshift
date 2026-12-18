@@ -2,16 +2,6 @@
 
 A small native Win32 utility for Windows 11 x64. Schedule a shutdown, black out one monitor, or keep your PC awake. Once built, the application runs as a single executable. No installer, .NET, or Python is required.
 
-## Download
-
-[![Download for Windows](https://img.shields.io/badge/Download-Windows_11_x64-0078D4?style=for-the-badge&logo=windows)](https://github.com/USERNAME/Nightshift/releases/latest/download/Nightshift.zip)
-
-Portable executable. No installation, .NET or Python required.
-
-1. Download the ZIP file.
-2. Extract Nightshift.exe.
-3. Run and enjoy.
-
 ## Build on Windows 11
 
 1. Download [Zig 0.13.0](https://ziglang.org/download/#release-0.13.0) for Windows x86_64 and extract it.
@@ -82,6 +72,7 @@ Tests cover midnight rollover, invalid inputs and all 5,999 valid minute delays.
 
 - **app.c** — Win32 dialog, monitor enumeration, overlay, power management and shutdown request.
 - **clock.h** — time validation and deadline calculation.
+- **nightshift.ico** — embedded multi-resolution icon for Explorer and the app window.
 - **panel.rc** and **theme.xml** — dialog resources and common controls manifest.
 - **test.c** — standalone scheduling tests.
 - **build.cmd** and **build.sh** — Windows and Linux build scripts.

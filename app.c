@@ -126,6 +126,15 @@ static INT_PTR CALLBACK panel(HWND w, UINT msg, WPARAM a, LPARAM b) {
     switch (msg) {
     case WM_INITDIALOG:
         dlg = w;
+        // Shared handles remain valid for the lifetime of the process.
+        for (int small = 0; small <= 1; ++small) {
+            int width = GetSystemMetrics(small ? SM_CXSMICON : SM_CXICON);
+            int height = GetSystemMetrics(small ? SM_CYSMICON : SM_CYICON);
+            HICON icon = (HICON)LoadImageA(inst, MAKEINTRESOURCEA(201), IMAGE_ICON,
+                                           width, height, LR_SHARED);
+            if (icon)
+                SendMessageA(w, WM_SETICON, small ? ICON_SMALL : ICON_BIG, (LPARAM)icon);
+        }
         send(10, CB_ADDSTRING, 0, "At (24h)");
         send(10, CB_ADDSTRING, 0, "In");
         send(10, CB_SETCURSEL, 0, 0);
