@@ -1,7 +1,9 @@
 #include <windows.h>
 #include <stdio.h>
 #include "clock.h"
-static HWND dlg, cover;
+#include "displays.h"
+static HWND dlg, covers[32];
+static int covered;
 static HINSTANCE inst;
 static RECT screens[32];
 static int count;
@@ -23,11 +25,13 @@ static BOOL CALLBACK add(HMONITOR mon, HDC dc, LPRECT r, LPARAM p) {
     return count < 32;
 }
 static void showAll(void) {
-    if (cover) {
-        HWND w = cover;
-        cover = NULL;
-        DestroyWindow(w);
+    if (covered) {
         UnregisterHotKey(dlg, 1);
+        while (covered) {
+            HWND w = covers[--covered];
+            covers[covered] = NULL;
+            DestroyWindow(w);
+        }
     }
     label(21, "Black out");
     EnableWindow(item(20), TRUE);
@@ -44,29 +48,40 @@ static LRESULT CALLBACK black(HWND w, UINT msg, WPARAM a, LPARAM b) {
     return DefWindowProcA(w, msg, a, b);
 }
 static void toggle(void) {
-    if (cover) {
+    if (covered) {
         showAll();
         return;
     }
     int k = send(20, CB_GETCURSEL, 0, 0);
-    if (k < 0 || k >= count)
+    if (!count || k < 0 || k > count)
         return;
-    RECT r = screens[k];
     if (!RegisterHotKey(dlg, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'B')) {
         warn("Ctrl + Alt + B is in use. Free the shortcut before blackout.");
         return;
     }
-    cover = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, "Shade", "", WS_POPUP, r.left, r.top,
-                            r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL);
-    if (!cover) {
-        UnregisterHotKey(dlg, 1);
-        warn("Cannot cover this display.");
-        return;
+    // Build the full set before showing any overlay.
+    for (int i = 0; i < count; ++i) {
+        if (!selected_display(k, i, count))
+            continue;
+        RECT r = screens[i];
+        HWND w = CreateWindowExA(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, "Shade", "", WS_POPUP,
+                                 r.left, r.top, r.right - r.left, r.bottom - r.top,
+                                 NULL, NULL, inst, NULL);
+        if (!w) {
+            if (!covered)
+                UnregisterHotKey(dlg, 1);
+            showAll();
+            warn("Cannot cover the selected displays.");
+            return;
+        }
+        covers[covered++] = w;
     }
     label(21, "Restore");
     EnableWindow(item(20), FALSE);
-    ShowWindow(cover, SW_SHOW);
-    UpdateWindow(cover);
+    for (int i = 0; i < covered; ++i) {
+        ShowWindow(covers[i], i ? SW_SHOWNOACTIVATE : SW_SHOW);
+        UpdateWindow(covers[i]);
+    }
 }
 static void power(void) {
     EXECUTION_STATE flags = ES_CONTINUOUS;
@@ -112,7 +127,6 @@ static void syncControls(void) {
     EnableWindow(item(16), !due);
     if (!due) {
         setWarning(FALSE);
-        CheckDlgButton(dlg, 15, BST_UNCHECKED);
     }
     label(13, due ? "Cancel" : "Schedule");
     power();
@@ -165,6 +179,7 @@ static INT_PTR CALLBACK panel(HWND w, UINT msg, WPARAM a, LPARAM b) {
     switch (msg) {
     case WM_INITDIALOG:
         dlg = w;
+        CheckDlgButton(w, 15, BST_CHECKED);
         CheckDlgButton(w, 16, BST_CHECKED);
         // Shared handles remain valid for the lifetime of the process.
         for (int small = 0; small <= 1; ++small) {
@@ -191,6 +206,8 @@ static INT_PTR CALLBACK panel(HWND w, UINT msg, WPARAM a, LPARAM b) {
         count = 0;
         send(20, CB_RESETCONTENT, 0, 0);
         EnumDisplayMonitors(NULL, NULL, add, 0);
+        if (count)
+            send(20, CB_ADDSTRING, 0, "All");
         send(20, CB_SETCURSEL, 0, 0);
         return TRUE;
     case WM_HOTKEY:
@@ -241,7 +258,7 @@ static INT_PTR CALLBACK panel(HWND w, UINT msg, WPARAM a, LPARAM b) {
             return TRUE;
         }
         case IDCANCEL:
-            if (cover)
+            if (covered)
                 showAll();
             return TRUE;
         }
