@@ -17,3 +17,11 @@ static time_t schedule(time_t now, int h, int m, int delay) {
     }
     return t.tm_hour == h && t.tm_min == m && x > now ? x : 0;
 }
+
+static const char *shutdown_command(int force) {
+    return force ? "shutdown.exe /s /f /t 0" : "shutdown.exe /s /t 0";
+}
+
+static int warning_due(time_t left) {
+    return left > 0 && left <= 60;
+}

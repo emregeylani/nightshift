@@ -83,12 +83,53 @@ static void power(void) {
               : due                    ? "Preventing idle sleep until shutdown"
                                        : "Normal power settings");
 }
+static BOOL warning, forceMode;
+
+static void setWarning(BOOL active) {
+    if (warning == active)
+        return;
+    warning = active;
+    EnableWindow(item(21), !active);
+    EnableWindow(item(17), active);
+    if (active) {
+        showAll();
+        ShowWindow(dlg, SW_RESTORE);
+        label(104, forceMode ? "FORCED SHUTDOWN SOON. Save your work now. Apps will close without prompting."
+                             : "Shutdown soon. Save your work now or choose Cancel or +10 min.");
+    } else {
+        label(104, "Minimize to keep running. Closing cancels all tasks.");
+    }
+    SetWindowPos(dlg, active ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (!active)
+        SetWindowTextA(dlg, "Nightshift");
+}
+
+static void syncControls(void) {
+    for (int j = 10; j <= 12; ++j)
+        EnableWindow(item(j), !due);
+    EnableWindow(item(15), !due);
+    EnableWindow(item(16), !due);
+    if (!due) {
+        setWarning(FALSE);
+        CheckDlgButton(dlg, 15, BST_UNCHECKED);
+    }
+    label(13, due ? "Cancel" : "Schedule");
+    power();
+}
+
 static void tick(void) {
     if (!due)
         return;
     time_t left = due - time(NULL);
     if (left > 0) {
+        setWarning(warning_due(left) && IsDlgButtonChecked(dlg, 16) == BST_CHECKED);
         char s[128], d[50];
+        if (warning) {
+            snprintf(s, sizeof s, "%s in %lld seconds", forceMode ? "Forced shutdown" : "Shutdown",
+                     (long long)left);
+            SetWindowTextA(dlg, s);
+        }
         strftime(d, sizeof d, "%d %b %H:%M:%S", localtime(&due));
         snprintf(s, sizeof s, "%s     |     %02lld:%02lld:%02lld remaining", d,
                  (long long)left / 3600, (long long)left / 60 % 60, (long long)left % 60);
@@ -96,10 +137,7 @@ static void tick(void) {
         return;
     }
     due = 0;
-    power();
-    label(13, "Schedule");
-    for (int j = 10; j <= 12; j++)
-        EnableWindow(item(j), TRUE);
+    syncControls();
     showAll();
     if (left < -60) {
         label(14, "Missed shutdown skipped");
@@ -114,7 +152,8 @@ static void tick(void) {
     strcpy(path + n, "\\shutdown.exe");
     STARTUPINFOA si = {.cb = sizeof(si)};
     PROCESS_INFORMATION pi = {0};
-    char args[] = "shutdown.exe /s /t 0";
+    char args[64];
+    snprintf(args, sizeof args, "%s", shutdown_command(forceMode));
     if (CreateProcessA(path, args, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi)) {
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
@@ -126,6 +165,7 @@ static INT_PTR CALLBACK panel(HWND w, UINT msg, WPARAM a, LPARAM b) {
     switch (msg) {
     case WM_INITDIALOG:
         dlg = w;
+        CheckDlgButton(w, 16, BST_CHECKED);
         // Shared handles remain valid for the lifetime of the process.
         for (int small = 0; small <= 1; ++small) {
             int width = GetSystemMetrics(small ? SM_CXSMICON : SM_CXICON);
@@ -174,11 +214,15 @@ static INT_PTR CALLBACK panel(HWND w, UINT msg, WPARAM a, LPARAM b) {
                     return TRUE;
                 }
             }
-            for (int j = 10; j <= 12; j++)
-                EnableWindow(item(j), !due);
-            label(13, due ? "Cancel" : "Schedule");
-            power();
+            forceMode = due && IsDlgButtonChecked(w, 15) == BST_CHECKED;
+            syncControls();
             tick();
+            return TRUE;
+        case 17:
+            if (due && warning) {
+                due += 600;
+                tick();
+            }
             return TRUE;
         case 21:
             toggle();

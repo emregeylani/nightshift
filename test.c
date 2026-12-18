@@ -1,6 +1,10 @@
+#include <string.h>
 #include "clock.h"
 #include <assert.h>
 int main() {
+    assert(!strcmp(shutdown_command(0), "shutdown.exe /s /t 0"));
+    assert(!strcmp(shutdown_command(1), "shutdown.exe /s /f /t 0"));
+    assert(!warning_due(61) && warning_due(60) && warning_due(1) && !warning_due(0));
     struct tm midnight = {.tm_year = 124, .tm_mon = 0, .tm_mday = 1, .tm_isdst = -1};
     time_t n = mktime(&midnight);
     assert(n != (time_t)-1);
